@@ -1,0 +1,43 @@
+// Demo only: a visitor can prepare their own message without a server or storage.
+const oldForm=document.querySelector('#request-form');
+const form=oldForm.cloneNode(true);oldForm.replaceWith(form);
+const contact=form.elements.contact,nameField=form.elements.name;
+contact.addEventListener('input',()=>contact.setCustomValidity(''));
+nameField.addEventListener('input',()=>nameField.setCustomValidity(''));
+form.addEventListener('submit',event=>{
+ event.preventDefault();
+ const name=nameField.value.trim(),channel=contact.value.trim(),service=form.elements.service.value,message=form.elements.message.value.trim();
+ const isEmail=/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(channel);
+ const digits=channel.replace(/\D/g,'');const isPhone=/^[+\d\s()\-]+$/.test(channel)&&digits.length>=10&&digits.length<=15;
+ nameField.setCustomValidity(name?'':'Укажите имя, а не только пробелы.');
+ contact.setCustomValidity(isEmail||isPhone?'':'Введите e-mail или телефон: от 10 до 15 цифр.');
+ if(!form.reportValidity())return;
+ const text=`Здравствуйте!\n\nИнтересует: ${service}.\nИмя: ${name}.\nКонтакт для ответа: ${channel}.\n\n${message||'Прошу уточнить условия и необходимые исходные данные.'}\n`;
+ const result=form.querySelector('.status');result.replaceChildren();
+ const heading=document.createElement('h3');heading.textContent='Черновик обращения готов';
+ const note=document.createElement('p');note.className='subtle';note.textContent='Ничего не отправлено. Проверьте текст и выберите, как его использовать.';
+ const output=document.createElement('textarea');output.className='draft-output';output.readOnly=true;output.value=text;output.setAttribute('aria-label','Черновик обращения');
+ const actions=document.createElement('div');actions.className='draft-actions';
+ const copy=document.createElement('button');copy.type='button';copy.className='btn';copy.textContent='Скопировать текст';
+ const download=document.createElement('button');download.type='button';download.className='btn secondary';download.textContent='Скачать запрос';
+ const edit=document.createElement('button');edit.type='button';edit.className='btn edit-request';edit.textContent='Изменить запрос';
+ const mail=document.createElement('a');mail.className='btn secondary';mail.textContent='Открыть в почте';mail.href=`mailto:info@a-bit.ru?subject=${encodeURIComponent('Запрос: '+service)}&body=${encodeURIComponent(text)}`;
+ const feedback=document.createElement('p');feedback.className='copy-feedback';feedback.setAttribute('aria-live','polite');
+ copy.addEventListener('click',async()=>{copy.disabled=true;copy.setAttribute('aria-busy','true');copy.textContent='Копируем текст…';try{await navigator.clipboard.writeText(text);feedback.textContent='Текст скопирован.'}catch{output.focus();output.select();feedback.textContent='Текст выделен. Нажмите Ctrl+C или используйте команду «Копировать».'}finally{copy.disabled=false;copy.removeAttribute('aria-busy');copy.textContent='Скопировать текст'}});
+ edit.addEventListener('click',()=>{nameField.value=name;contact.value=channel;form.elements.service.value=service;form.elements.message.value=message;nameField.setCustomValidity('');contact.setCustomValidity('');result.classList.remove('show');result.replaceChildren();form.elements.message.focus()});
+ download.addEventListener('click',()=>{const url=URL.createObjectURL(new Blob(['\ufeff'+text],{type:'text/plain;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='Agrobit_request.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)});
+ actions.append(copy,download,mail,edit);result.append(heading,note,output,actions,feedback);result.classList.add('show');result.focus();
+ // Clear the original fields; the draft remains only in the current page until reset or reload.
+ form.reset();output.value=text;
+});
+form.querySelector('button[type=submit]').textContent='Подготовить обращение';
+form.querySelector('.demo').textContent='Учебный прототип. Форма подготовит текст обращения — без отправки и сохранения данных на сервере.';
+const topButton=document.querySelector('.backtop');
+addEventListener('scroll',()=>{topButton.hidden=scrollY<650},{passive:true});
+topButton.addEventListener('click',()=>window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'}));
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.querySelector('.menubtn').setAttribute('aria-expanded','false');document.querySelector('.navlinks').classList.remove('open')}});
+document.querySelectorAll('[data-service]').forEach(link=>link.addEventListener('click',()=>{form.elements.service.value=link.dataset.service;form.querySelector('.status').classList.remove('show')}));
+const observer=new IntersectionObserver(entries=>{entries.forEach(entry=>{if(entry.isIntersecting){document.querySelectorAll('.navlinks a').forEach(a=>a.toggleAttribute('aria-current',a.hash==='#'+entry.target.id))}})},{rootMargin:'-15% 0px -55% 0px'});['solutions','process','about','contacts'].forEach(id=>observer.observe(document.getElementById(id)));
+const quickActions=document.querySelector('.mobile-cta');
+const contactObserver=new IntersectionObserver(entries=>{quickActions.hidden=entries[0].isIntersecting},{threshold:0});contactObserver.observe(document.querySelector('#contacts'));
+document.addEventListener('keydown',event=>{const menu=document.querySelector('.menubtn');if(event.key==='Escape'&&menu.getAttribute('aria-expanded')==='true')menu.focus()},{capture:true});
